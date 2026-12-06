@@ -4,7 +4,8 @@ This changelog records net user-visible and significant system changes between C
 
 ## Unreleased
 
-- Fixed A4 contact sheet PDFs to follow the browser order and added an option to mix card aspect ratios on the same page.
+- A4 contact sheet PDFs group cards by aspect ratio and preserve browser order within each group. Enable mixed aspect ratios to export in browser order across the whole sheet.
+- Close the contact sheet preview with Cmd+W on macOS or Ctrl+W on Windows and Linux.
 - Renamed the desktop Kotlin/Gradle namespace to `de.cetruo.desktop` and aligned resource/macOS packaging identifiers with Cetruo Desktop.
 - Changed the canonical collection catalog filename to `.cetruo.sqlite`, with automatic migration from legacy `.cardforge.sqlite` catalogs and compatibility for existing missing-asset tombstones.
 - Migrated application preferences lazily from the old `com.example.cardforge` Java Preferences node.

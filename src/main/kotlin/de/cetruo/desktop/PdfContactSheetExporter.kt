@@ -13,8 +13,8 @@ import org.apache.fop.svg.PDFTranscoder
 import java.io.ByteArrayOutputStream
 import java.io.StringReader
 import java.nio.file.Path
-import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.round
 
 object PdfContactSheetExporter {
     data class CardSpec(val path: Path, val widthPt: Double, val heightPt: Double)
@@ -30,7 +30,7 @@ object PdfContactSheetExporter {
     private const val DEFAULT_MARGIN_MM = 10.0
     private const val DEFAULT_GAP_MM = 3.0
     private const val PT_PER_MM = 72.0 / 25.4
-    private const val ASPECT_RATIO_TOLERANCE = 1e-6
+    private const val ASPECT_RATIO_PRECISION = 1_000_000.0
 
     fun planSingleCardPages(cards: List<CardSpec>): List<PagePlan> =
         cards.map { card ->
@@ -72,18 +72,13 @@ object PdfContactSheetExporter {
             return columns * rows
         }
 
-        fun packPage(page: PDRectangle, startIndex: Int): PagePlan {
+        fun packPage(page: PDRectangle, group: List<CardSpec>, startIndex: Int): PagePlan {
             val slots = mutableListOf<Slot>()
-            val first = cards[startIndex]
-            val pageAspectRatio = first.widthPt / first.heightPt
             var x = marginPt
             var rowTop = page.height - marginPt
             var rowHeight = 0.0
-            for (index in startIndex until cards.size) {
-                val card = cards[index]
-                if (!mixAspectRatios &&
-                    abs(card.widthPt / card.heightPt - pageAspectRatio) > ASPECT_RATIO_TOLERANCE
-                ) break
+            for (index in startIndex until group.size) {
+                val card = group[index]
                 val width = card.widthPt * safeScale
                 val height = card.heightPt * safeScale
                 if (rowHeight > 0.0 &&
@@ -102,12 +97,10 @@ object PdfContactSheetExporter {
             return PagePlan(slots, page)
         }
 
-        val pages = mutableListOf<PagePlan>()
-        var nextIndex = 0
-        while (nextIndex < cards.size) {
-            val portraitPlan = packPage(portrait, nextIndex)
-            val landscapePlan = packPage(landscape, nextIndex)
-            val first = cards[nextIndex]
+        fun planPage(group: List<CardSpec>, startIndex: Int): PagePlan {
+            val portraitPlan = packPage(portrait, group, startIndex)
+            val landscapePlan = packPage(landscape, group, startIndex)
+            val first = group[startIndex]
             val page = when {
                 landscapePlan.slots.size > portraitPlan.slots.size -> landscapePlan
                 portraitPlan.slots.size > landscapePlan.slots.size -> portraitPlan
@@ -116,7 +109,7 @@ object PdfContactSheetExporter {
             }
 
             // Preserve the requested scale for a card that cannot fit on either A4 orientation.
-            val plan = page.takeIf { it.slots.isNotEmpty() } ?: PagePlan(
+            return page.takeIf { it.slots.isNotEmpty() } ?: PagePlan(
                 slots = listOf(
                     Slot(
                         card = first,
@@ -128,10 +121,21 @@ object PdfContactSheetExporter {
                 ),
                 pageSize = page.pageSize
             )
-            pages.add(plan)
-            nextIndex += plan.slots.size
         }
-        return pages
+
+        val groups = if (mixAspectRatios) listOf(cards) else cards.groupBy { card ->
+            round(card.widthPt / card.heightPt * ASPECT_RATIO_PRECISION)
+        }.values
+        return buildList {
+            for (group in groups) {
+                var nextIndex = 0
+                while (nextIndex < group.size) {
+                    val plan = planPage(group, nextIndex)
+                    add(plan)
+                    nextIndex += plan.slots.size
+                }
+            }
+        }
     }
 
     private data class SvgBody(val viewBox: String, val inner: String)

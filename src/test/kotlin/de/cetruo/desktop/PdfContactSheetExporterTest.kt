@@ -57,7 +57,7 @@ class PdfContactSheetExporterTest {
     }
 
     @Test
-    fun defaultPaginationStartsANewPageWhenTheAspectRatioChanges() {
+    fun defaultPaginationGroupsMatchingAspectRatiosAndKeepsOrderWithinEachGroup() {
         val cards = listOf(
             card("first.png"),
             card("same-ratio-at-half-size.png", 90.0, 126.0),
@@ -67,8 +67,10 @@ class PdfContactSheetExporterTest {
 
         val pages = PdfContactSheetExporter.planA4(cards)
 
-        assertEquals(listOf(2, 1, 1), pages.map { it.slots.size })
-        assertEquals(cards, pages.flatMap { page -> page.slots.map { it.card } })
+        assertEquals(
+            listOf(listOf(cards[0], cards[1], cards[3]), listOf(cards[2])),
+            pages.map { page -> page.slots.map { it.card } }
+        )
     }
 
     @Test

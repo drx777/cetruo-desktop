@@ -10,6 +10,9 @@ import javafx.scene.control.Pagination
 import javafx.scene.control.ScrollPane
 import javafx.scene.image.Image
 import javafx.scene.image.ImageView
+import javafx.scene.input.KeyCode
+import javafx.scene.input.KeyCodeCombination
+import javafx.scene.input.KeyCombination
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.GridPane
 import javafx.scene.layout.StackPane
@@ -50,6 +53,7 @@ class ContactSheetWindow(
             initOwner(owner)
             title = "Card Forge · Contact Sheet"
             owner.icons.firstOrNull()?.let { icons.add(it) }
+            scene.accelerators[KeyCodeCombination(KeyCode.W, KeyCombination.SHORTCUT_DOWN)] = Runnable { close() }
             this.scene = scene
             show()
         }
