@@ -2,6 +2,7 @@ package de.cetruo.desktop
 
 import javafx.geometry.Insets
 import javafx.scene.control.ButtonType
+import javafx.scene.control.CheckBox
 import javafx.scene.control.Dialog
 import javafx.scene.control.Label
 import javafx.scene.control.Slider
@@ -13,7 +14,8 @@ import java.nio.file.Path
 data class PdfExportOptions(
     val scale: Double,
     val marginMm: Double,
-    val gapMm: Double
+    val gapMm: Double,
+    val mixAspectRatios: Boolean = false
 )
 
 /** File-target and export-option UI kept separate from rendering/export execution. */
@@ -57,6 +59,7 @@ object ExportUi {
             blockIncrement = 0.5
             majorTickUnit = 2.0
         }
+        val mixAspectRatios = CheckBox("Mix card aspect ratios on the same page")
         installSliderReset(scale, 1.0)
         installSliderReset(margin, 10.0)
         installSliderReset(gap, 3.0)
@@ -87,15 +90,16 @@ object ExportUi {
             add(Label("Card gap"), 0, 2)
             add(gap, 1, 2)
             add(gapLabel, 2, 2)
+            add(mixAspectRatios, 0, 3, 3, 1)
             add(
                 Label("100% keeps the template's physical card size. Smaller scales fit more cards per A4 page."),
-                0, 3, 3, 1
+                0, 4, 3, 1
             )
         }
         dialog.dialogPane.minWidth = 560.0
 
         return if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
-            PdfExportOptions(scale.value, margin.value, gap.value)
+            PdfExportOptions(scale.value, margin.value, gap.value, mixAspectRatios.isSelected)
         } else {
             null
         }

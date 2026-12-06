@@ -45,7 +45,7 @@ class PdfContactSheetExporterTest {
             if (index == 1) card("card-$index.png", 252.0, 180.0) else card("card-$index.png")
         }
 
-        val pages = PdfContactSheetExporter.planA4(cards)
+        val pages = PdfContactSheetExporter.planA4(cards, mixAspectRatios = true)
 
         assertEquals(listOf(7, 2), pages.map { it.slots.size })
         assertEquals(cards, pages.flatMap { page -> page.slots.map { it.card } })
@@ -55,6 +55,22 @@ class PdfContactSheetExporterTest {
         assertTrue(second.x > first.x + first.widthPt)
         assertEquals(first.y + first.heightPt, second.y + second.heightPt, 0.001)
     }
+
+    @Test
+    fun defaultPaginationStartsANewPageWhenTheAspectRatioChanges() {
+        val cards = listOf(
+            card("first.png"),
+            card("same-ratio-at-half-size.png", 90.0, 126.0),
+            card("slightly-different-ratio.png", 180.0, 250.0),
+            card("original-ratio-again.png")
+        )
+
+        val pages = PdfContactSheetExporter.planA4(cards)
+
+        assertEquals(listOf(2, 1, 1), pages.map { it.slots.size })
+        assertEquals(cards, pages.flatMap { page -> page.slots.map { it.card } })
+    }
+
     @Test
     fun singleCardPagesUseExactCardDimensionsWithoutMargins() {
         val first = PdfContactSheetExporter.CardSpec(Paths.get("first.png"), 180.0, 252.0)

@@ -13,6 +13,7 @@ import org.apache.fop.svg.PDFTranscoder
 import java.io.ByteArrayOutputStream
 import java.io.StringReader
 import java.nio.file.Path
+import kotlin.math.abs
 import kotlin.math.floor
 
 object PdfContactSheetExporter {
@@ -29,6 +30,7 @@ object PdfContactSheetExporter {
     private const val DEFAULT_MARGIN_MM = 10.0
     private const val DEFAULT_GAP_MM = 3.0
     private const val PT_PER_MM = 72.0 / 25.4
+    private const val ASPECT_RATIO_TOLERANCE = 1e-6
 
     fun planSingleCardPages(cards: List<CardSpec>): List<PagePlan> =
         cards.map { card ->
@@ -51,7 +53,8 @@ object PdfContactSheetExporter {
         cards: List<CardSpec>,
         scale: Double = 1.0,
         marginMm: Double = DEFAULT_MARGIN_MM,
-        gapMm: Double = DEFAULT_GAP_MM
+        gapMm: Double = DEFAULT_GAP_MM,
+        mixAspectRatios: Boolean = false
     ): List<PagePlan> {
         if (cards.isEmpty()) return emptyList()
         val safeScale = scale.coerceIn(0.25, 1.0)
@@ -71,11 +74,16 @@ object PdfContactSheetExporter {
 
         fun packPage(page: PDRectangle, startIndex: Int): PagePlan {
             val slots = mutableListOf<Slot>()
+            val first = cards[startIndex]
+            val pageAspectRatio = first.widthPt / first.heightPt
             var x = marginPt
             var rowTop = page.height - marginPt
             var rowHeight = 0.0
             for (index in startIndex until cards.size) {
                 val card = cards[index]
+                if (!mixAspectRatios &&
+                    abs(card.widthPt / card.heightPt - pageAspectRatio) > ASPECT_RATIO_TOLERANCE
+                ) break
                 val width = card.widthPt * safeScale
                 val height = card.heightPt * safeScale
                 if (rowHeight > 0.0 &&

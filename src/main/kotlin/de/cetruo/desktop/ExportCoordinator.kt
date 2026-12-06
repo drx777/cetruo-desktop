@@ -54,7 +54,8 @@ class ExportCoordinator {
             cards = paths.mapNotNull(cardSpecFor),
             scale = options.scale,
             marginMm = options.marginMm,
-            gapMm = options.gapMm
+            gapMm = options.gapMm,
+            mixAspectRatios = options.mixAspectRatios
         )
 
     fun planSingleCardPdf(
