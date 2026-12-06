@@ -4,6 +4,7 @@ This changelog records net user-visible and significant system changes between C
 
 ## Unreleased
 
+- Close the contact sheet preview with Cmd+W on macOS or Ctrl+W on Windows and Linux.
 - Renamed the desktop Kotlin/Gradle namespace to `de.cetruo.desktop` and aligned resource/macOS packaging identifiers with Cetruo Desktop.
 - Changed the canonical collection catalog filename to `.cetruo.sqlite`, with automatic migration from legacy `.cardforge.sqlite` catalogs and compatibility for existing missing-asset tombstones.
 - Migrated application preferences lazily from the old `com.example.cardforge` Java Preferences node.
