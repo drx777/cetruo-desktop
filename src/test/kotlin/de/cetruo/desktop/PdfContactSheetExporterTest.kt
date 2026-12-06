@@ -40,11 +40,20 @@ class PdfContactSheetExporterTest {
     }
 
     @Test
-    fun differentlySizedCardsArePlannedSeparately() {
-        val pages = PdfContactSheetExporter.planA4(
-            listOf(card("portrait.png"), card("landscape.png", 252.0, 180.0))
-        )
-        assertEquals(2, pages.size)
+    fun interleavedCardSizesKeepTheirOrderAndSharePages() {
+        val cards = List(9) { index ->
+            if (index == 1) card("card-$index.png", 252.0, 180.0) else card("card-$index.png")
+        }
+
+        val pages = PdfContactSheetExporter.planA4(cards)
+
+        assertEquals(listOf(7, 2), pages.map { it.slots.size })
+        assertEquals(cards, pages.flatMap { page -> page.slots.map { it.card } })
+        val (first, second) = pages.first().slots
+        assertEquals(252.0, second.widthPt)
+        assertEquals(180.0, second.heightPt)
+        assertTrue(second.x > first.x + first.widthPt)
+        assertEquals(first.y + first.heightPt, second.y + second.heightPt, 0.001)
     }
     @Test
     fun singleCardPagesUseExactCardDimensionsWithoutMargins() {
@@ -117,24 +126,6 @@ class PdfContactSheetExporterTest {
         val page = PdfContactSheetExporter.planA4(List(4) { wide }).first()
 
         assertTrue(page.pageSize.width > page.pageSize.height)
-    }
-
-    @Test
-    fun mixedSizePlanningPreservesEveryCardExactlyOnce() {
-        val cards = listOf(
-            card("a.png"),
-            card("b.png"),
-            card("c.png", 252.0, 180.0),
-            card("d.png", 252.0, 180.0),
-            card("e.png", 200.0, 280.0)
-        )
-
-        val plannedPaths = PdfContactSheetExporter.planA4(cards)
-            .flatMap { it.slots }
-            .map { it.card.path.toString() }
-
-        assertEquals(cards.map { it.path.toString() }.sorted(), plannedPaths.sorted())
-        assertEquals(cards.size, plannedPaths.size)
     }
 
     @Test

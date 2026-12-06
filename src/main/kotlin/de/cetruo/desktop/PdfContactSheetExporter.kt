@@ -58,50 +58,73 @@ object PdfContactSheetExporter {
         val marginPt = marginMm.coerceIn(0.0, 30.0) * PT_PER_MM
         val gapPt = gapMm.coerceIn(0.0, 15.0) * PT_PER_MM
 
-        return cards.groupBy { (it.widthPt * 100).toLong() to (it.heightPt * 100).toLong() }
-            .values.flatMap { group ->
-                val sampleW = group.first().widthPt * safeScale
-                val sampleH = group.first().heightPt * safeScale
-                val portrait = PDRectangle.A4
-                val landscape = PDRectangle(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth())
+        val portrait = PDRectangle.A4
+        val landscape = PDRectangle(portrait.height, portrait.width)
 
-                fun capacity(page: PDRectangle): Pair<Int, Int> {
-                    val availableW = page.getWidth().toDouble() - 2.0 * marginPt
-                    val availableH = page.getHeight().toDouble() - 2.0 * marginPt
-                    val cols = floor((availableW + gapPt) / (sampleW + gapPt)).toInt().coerceAtLeast(0)
-                    val rows = floor((availableH + gapPt) / (sampleH + gapPt)).toInt().coerceAtLeast(0)
-                    return cols to rows
+        fun uniformCapacity(page: PDRectangle, card: CardSpec): Int {
+            val availableW = page.width - 2 * marginPt
+            val availableH = page.height - 2 * marginPt
+            val columns = floor((availableW + gapPt) / (card.widthPt * safeScale + gapPt)).toInt()
+            val rows = floor((availableH + gapPt) / (card.heightPt * safeScale + gapPt)).toInt()
+            return columns * rows
+        }
+
+        fun packPage(page: PDRectangle, startIndex: Int): PagePlan {
+            val slots = mutableListOf<Slot>()
+            var x = marginPt
+            var rowTop = page.height - marginPt
+            var rowHeight = 0.0
+            for (index in startIndex until cards.size) {
+                val card = cards[index]
+                val width = card.widthPt * safeScale
+                val height = card.heightPt * safeScale
+                if (rowHeight > 0.0 &&
+                    (x + width > page.width - marginPt || rowTop - height < marginPt)
+                ) {
+                    x = marginPt
+                    rowTop -= rowHeight + gapPt
+                    rowHeight = 0.0
                 }
+                if (x + width > page.width - marginPt || rowTop - height < marginPt) break
 
-                val pCap = capacity(portrait)
-                val lCap = capacity(landscape)
-                val pCount = pCap.first * pCap.second
-                val lCount = lCap.first * lCap.second
-                val selectedPageAndCapacity: Pair<PDRectangle, Pair<Int, Int>> =
-                    if (lCount > pCount) Pair(landscape, lCap) else Pair(portrait, pCap)
-                val page: PDRectangle = selectedPageAndCapacity.first
-                val dims: Pair<Int, Int> = selectedPageAndCapacity.second
-                val columns = dims.first.coerceAtLeast(1)
-                val rows = dims.second.coerceAtLeast(1)
-                val perPage = (columns * rows).coerceAtLeast(1)
-
-                group.chunked(perPage).map { chunk ->
-                    PagePlan(
-                        slots = chunk.mapIndexed { index, card ->
-                            val width = card.widthPt * safeScale
-                            val height = card.heightPt * safeScale
-                            val col = index % columns
-                            val row = index / columns
-                            val x = marginPt + col * (sampleW + gapPt)
-                            val y = page.getHeight().toDouble() - marginPt - sampleH - row * (sampleH + gapPt)
-                            Slot(card, x, y, width, height)
-                        },
-                        pageSize = page
-                    )
-                }
+                slots.add(Slot(card, x, rowTop - height, width, height))
+                x += width + gapPt
+                rowHeight = maxOf(rowHeight, height)
             }
-    }
+            return PagePlan(slots, page)
+        }
 
+        val pages = mutableListOf<PagePlan>()
+        var nextIndex = 0
+        while (nextIndex < cards.size) {
+            val portraitPlan = packPage(portrait, nextIndex)
+            val landscapePlan = packPage(landscape, nextIndex)
+            val first = cards[nextIndex]
+            val page = when {
+                landscapePlan.slots.size > portraitPlan.slots.size -> landscapePlan
+                portraitPlan.slots.size > landscapePlan.slots.size -> portraitPlan
+                uniformCapacity(landscape, first) > uniformCapacity(portrait, first) -> landscapePlan
+                else -> portraitPlan
+            }
+
+            // Preserve the requested scale for a card that cannot fit on either A4 orientation.
+            val plan = page.takeIf { it.slots.isNotEmpty() } ?: PagePlan(
+                slots = listOf(
+                    Slot(
+                        card = first,
+                        x = marginPt,
+                        y = page.pageSize.height - marginPt - first.heightPt * safeScale,
+                        widthPt = first.widthPt * safeScale,
+                        heightPt = first.heightPt * safeScale
+                    )
+                ),
+                pageSize = page.pageSize
+            )
+            pages.add(plan)
+            nextIndex += plan.slots.size
+        }
+        return pages
+    }
 
     private data class SvgBody(val viewBox: String, val inner: String)
 
